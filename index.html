@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>حساب التاجر</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{color-scheme:light;--bg:#f3eef2;--card:#fff;--ink:#261a26;--mute:#776a77;--line:#ded3dc;--main:#5b2350;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#171117;--card:#241a23;--ink:#f4ecf2;--mute:#b3a3b0;--line:#43323f;--main:#d79ac8;--on:#241a23}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#171117;--card:#241a23;--ink:#f4ecf2;--mute:#b3a3b0;--line:#43323f;--main:#d79ac8;--on:#241a23}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:16px}h1{font-size:1.5rem;margin:0 0 12px}
+section,li{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px}
+.big{font-size:2.4rem;font-weight:700;color:var(--main)}small{color:var(--mute)}
+.two{display:flex;gap:8px}.two>*{flex:1}
+input,button{font:inherit;width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+label{display:block;margin-top:10px;color:var(--mute)}
+button[aria-pressed=true],#save{background:var(--main);color:var(--on);border-color:var(--main);font-weight:700}
+#save{margin-top:14px}button:disabled{opacity:.5}
+ul{list-style:none;padding:0;margin:0}li{display:flex;justify-content:space-between;align-items:center;gap:8px}li button{width:auto;padding:4px 12px}
+[hidden]{display:none!important}
+</style></head><body><main>
+<h1>حساب التاجر</h1>
+<section><small id="lbl">الباقي عليك للتاجر</small><div class="big" id="rest">…</div>
+<div class="two"><small id="tq"></small><small id="tg"></small><small id="tp"></small></div></section>
+<section>
+<div class="two"><button id="bG" aria-pressed="true">أخدت بضاعة</button><button id="bP" aria-pressed="false">دفعت فلوس</button></div>
+<label>التاريخ<input type="date" id="date"></label>
+<div id="goods" class="two"><label>عدد القطع<input id="qty" inputmode="numeric"></label><label>سعر القطعة<input id="price" inputmode="decimal" value="235"></label></div>
+<div id="pay" hidden><label>المبلغ اللي دفعته<input id="amt" inputmode="decimal"></label></div>
+<p id="msg" role="status"></p>
+<button id="save" disabled>حفظ</button>
+</section>
+<ul id="list"></ul>
+<section><div class="two"><button id="exp">نسخة احتياطية</button><button id="imp">استرجاع نسخة</button></div><input type="file" id="file" accept=".json" hidden></section>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+let type="g",rows=[],ok0=true;
+const KEY="trader-rows";
+function store(next){localStorage.setItem(KEY,JSON.stringify(next));rows=next;draw()}
+const num=s=>Number(String(s).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace("٫",".").trim());
+const fmt=n=>n.toLocaleString("en-US");
+const n=new Date();$("date").value=new Date(n-n.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+function pick(t){type=t;$("goods").hidden=t!="g";$("pay").hidden=t!="p";$("bG").setAttribute("aria-pressed",t=="g");$("bP").setAttribute("aria-pressed",t=="p");$("msg").textContent=""}
+$("bG").onclick=()=>pick("g");$("bP").onclick=()=>pick("p");
+function draw(){
+ let q=0,g=0,p=0;$("list").textContent="";
+ [...rows].sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at).forEach(r=>{
+  if(r.type=="g"){q+=r.qty;g+=r.qty*r.price}else p+=r.amt;
+  const li=document.createElement("li"),d=document.createElement("div"),s=document.createElement("small"),b=document.createElement("button");
+  d.textContent=r.type=="g"?`أخدت ${fmt(r.qty)} قطعة × ${fmt(r.price)} = ${fmt(r.qty*r.price)}`:`دفعت ${fmt(r.amt)}`;
+  s.textContent=r.date;s.style.display="block";d.append(s);b.textContent="مسح";
+  b.onclick=async()=>{if(b.textContent=="مسح"){b.textContent="متأكد؟";return}try{store(rows.filter(x=>x.at!==r.at))}catch(e){$("msg").textContent="المسح فشل، جرّب تاني."}};
+  li.append(d,b);$("list").append(li)});
+ const rest=Math.round((g-p)*100)/100;
+ $("lbl").textContent=rest<0?"ليك عند التاجر":"الباقي عليك للتاجر";
+ $("rest").textContent=fmt(Math.abs(rest));
+ $("tq").textContent="القطع: "+fmt(q);$("tg").textContent="البضاعة: "+fmt(g);$("tp").textContent="المدفوع: "+fmt(p);
+}
+$("save").onclick=async()=>{
+ const r={type,date:$("date").value,at:Date.now()};
+ if(type=="g"){r.qty=num($("qty").value);r.price=num($("price").value)}else r.amt=num($("amt").value);
+ const ok=r.date&&(type=="g"?Number.isInteger(r.qty)&&r.qty>0&&r.price>0:r.amt>0);
+ if(!ok){$("msg").textContent="اكتب التاريخ والأرقام صح.";return}
+ $("save").disabled=true;$("msg").textContent="بيحفظ…";
+ try{store([...rows,r]);$("qty").value=$("amt").value="";$("msg").textContent="اتحفظ ✓"}
+ catch(e){$("msg").textContent="الحفظ فشل، جرّب تاني."}
+ $("save").disabled=false;
+};
+try{rows=JSON.parse(localStorage.getItem(KEY)||"[]");draw();$("save").disabled=false}
+catch(e){$("msg").textContent="مش قادر أقرا البيانات المحفوظة."}
+$("exp").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(rows)],{type:"application/json"}));a.download="hesab-"+$("date").value+".json";a.click()};
+$("imp").onclick=()=>$("file").click();
+$("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ try{const d=JSON.parse(await f.text());
+  if(!d.every(r=>r.at&&r.date&&(r.type=="g"?r.qty>0&&r.price>0:r.type=="p"&&r.amt>0)))throw 0;
+  const m=new Map([...rows,...d].map(r=>[r.at,r]));store([...m.values()]);$("msg").textContent="اترجعت ✓"}
+ catch(x){$("msg").textContent="الملف ده مش نسخة احتياطية صح."}
+ e.target.value=""};
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script></body></html>
